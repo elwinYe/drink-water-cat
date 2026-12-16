@@ -5,6 +5,27 @@ import 'package:drink_water_cat/store.dart';
 import 'package:flutter/material.dart';
 
 void main() {
+  test('bowl switches at work and lunch boundaries, even while paused', () {
+    final p = {...defaults, 'lunchStart': 715, 'lunchEnd': 785};
+    final s = Schedule(p);
+    int at(int hour, int minute) {
+      final t = DateTime(2026, 12, 16, hour, minute);
+      s.sync(t);
+      return s.counter(t);
+    }
+
+    expect(at(8, 59), -5);
+    expect(at(9, 0), 2700);
+    expect(at(11, 55), -2);
+    expect(at(13, 4), -2);
+    expect(at(13, 5), 2700);
+    expect(at(18, 0), -4);
+    expect(s.counter(DateTime(2026, 12, 19, 10)), -3);
+    p['pause'] = 1;
+    expect(at(10, 0), -1);
+    expect(at(12, 0), -2);
+    expect(at(18, 0), -4);
+  });
   test('five minutes from actual start, reveal after return', () {
     final p = {...defaults, 'interval': 5};
     final s = Schedule(p);

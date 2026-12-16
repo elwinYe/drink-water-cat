@@ -25,6 +25,10 @@ class Schedule {
   int get interval => p['interval']!;
   String status(DateTime now) {
     if (p['pause'] == 1) return '已暂停';
+    return _workStatus(now);
+  }
+
+  String _workStatus(DateTime now) {
     if (p['week']! & (1 << (now.weekday - 1)) == 0) return '休息日';
     final m = now.hour * 60 + now.minute;
     if (m < p['start']!) return '${clock(p['start']!)} 开始';
@@ -79,9 +83,8 @@ class Schedule {
         0,
         interval * 60,
       );
-  int counter(DateTime now) => switch (status(now)) {
-    '' => secondsLeft(now),
-    '已暂停' => -1,
+  int counter(DateTime now) => switch (_workStatus(now)) {
+    '' => p['pause'] == 1 ? -1 : secondsLeft(now),
     '午休中' => -2,
     '休息日' => -3,
     '已下班' => -4,

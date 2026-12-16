@@ -209,13 +209,14 @@ private final class CatPanel: NSPanel {
     }
     layerView.image = frames[i]
     layerView.frame = box
-    bowl.image = frames[flags & 16 != 0 ? 23 : 24]
+    let showCounter = flags & 16 != 0 && seconds >= -1
+    bowl.image = frames[showCounter ? 23 : 24]
     bowl.frame = rect(143,7,56,36)
-    text.isHidden = flags & 16 == 0
+    text.isHidden = !showCounter
     text.frame = rect(144,10,54,18)
     text.font = .monospacedDigitSystemFont(ofSize: (seconds > 0 ? 13 : 11)*scale, weight: .semibold)
-    let labels = ["喝水啦","已暂停","午休中","休息日","已下班","未上班"]
-    text.stringValue = seconds > 0 ? String(format:"%02d:%02d",seconds/60,seconds%60) : labels[min(5,-seconds)]
+    let label = seconds == 0 ? "喝水啦" : "已暂停"
+    text.stringValue = seconds > 0 ? String(format:"%02d:%02d",seconds/60,seconds%60) : label
     if d >= 22.6 && token != 0 {
       let done = token
       token = 0
@@ -224,5 +225,3 @@ private final class CatPanel: NSPanel {
     }
   }
 }
-
-
