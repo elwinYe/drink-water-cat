@@ -1,59 +1,17 @@
-name: Desktop packages
+name: Stop pending 1.7.6 runs
 on:
   push:
     branches: [release-1.7.6]
 permissions:
-  contents: read
+  actions: write
 jobs:
-  mac:
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Install Flutter
-        run: |
-          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - name: Build and check disk image
-        run: |
-          bash tools/build-macos.sh
-          mv build/DrinkWaterCat.dmg build/DrinkWaterCat-1.7.6-macOS.dmg
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DrinkWaterCat-macOS
-          path: build/DrinkWaterCat-1.7.6-macOS.dmg
-          if-no-files-found: error
-  release:
-    needs: mac
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release-1.7.6' && github.event.head_commit.message == 'Release v1.7.6'
+  stop:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          name: DrinkWaterCat-macOS
-      - uses: actions/download-artifact@v4
-        with:
-          name: DrinkWaterCat-Windows
-          path: dist
-          github-token: ${{ github.token }}
-          run-id: 49845872673
-      - name: Publish verified packages
+      - name: Cancel both pending builds
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test -s dist/DrinkWaterCat-1.7.6-Windows-x64-Setup.exe
-          test -s dist/DrinkWaterCat-1.7.6-macOS.dmg
-          if gh release view v1.7.6 >/dev/null 2>&1; then exit 0; fi
-          if [ "$(gh run view 49845872673 --json status -q .status)" = "queued" ]; then
-            gh run cancel 49845872673 || true
-          fi
-          gh release create v1.7.6 --target 84955a87f3a6924ae512e2fa96f696c3781b5000 --title "喝水猫 v1.7.6" --notes-file tools/release-1.7.6.md dist/*.exe dist/*.dmg
+          for id in 49845872673 49848325201; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .status
+          done
