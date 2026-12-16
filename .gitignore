@@ -1,0 +1,17 @@
+.dart_tool/
+build/
+windows/flutter/ephemeral/
+*.log
+.DS_Store
+*.db
+*.db-*
+*.p12
+*.pem
+*.key
+*.pub
+.env
+.env.*
+.flutter-plugins-dependencies
+macos/Flutter/ephemeral/
+macos/Pods/
+**/xcuserdata/

@@ -1,0 +1,10 @@
+name: cat_rig
+environment:
+  sdk: ^3.8.0
+dependencies:
+  flutter:
+    sdk: flutter
+  rive: 0.13.20
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
