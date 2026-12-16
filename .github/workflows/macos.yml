@@ -1,4 +1,4 @@
-name: macOS DMG
+name: Desktop packages
 on:
   workflow_dispatch:
   push:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  mac:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -18,10 +18,71 @@ jobs:
           git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Build and check disk image
-        run: bash tools/build-macos.sh
+        run: |
+          bash tools/build-macos.sh
+          mv build/DrinkWaterCat.dmg build/DrinkWaterCat-1.7.6-macOS.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: DrinkWaterCat-macOS
-          path: build/DrinkWaterCat.dmg
+          path: build/DrinkWaterCat-1.7.6-macOS.dmg
           if-no-files-found: error
-
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Flutter
+        run: |
+          git clone --depth 1 -b stable https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
+          "$env:RUNNER_TEMP\flutter\bin" >> $env:GITHUB_PATH
+      - name: Build Windows app
+        run: |
+          flutter.bat precache --windows
+          if ($LASTEXITCODE) {throw 'Flutter precache failed'}
+          flutter.bat pub get
+          if ($LASTEXITCODE) {throw 'Package resolution failed'}
+          flutter.bat test
+          if ($LASTEXITCODE) {throw 'Tests failed'}
+          .\build.ps1
+          Copy-Item README.md,LICENSE build\DrinkWaterCat
+          Copy-Item "$env:RUNNER_TEMP\flutter\bin\cache\artifacts\engine\windows-x64-release\license.windows_flutter.md" build\DrinkWaterCat
+      - name: Create and test installer
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {choco install innosetup -y --no-progress}
+          & $iscc tools\windows.iss
+          if ($LASTEXITCODE) {throw 'Installer build failed'}
+          $root = "$env:RUNNER_TEMP\cat-test"
+          $proc = Start-Process build\DrinkWaterCat-1.7.6-Windows-x64-Setup.exe -WindowStyle Hidden -ArgumentList "/VERYSILENT /NORESTART /DIR=$root" -PassThru -Wait
+          if ($proc.ExitCode) {throw 'Setup failed'}
+          foreach ($file in 'DrinkWaterCat.exe','flutter_windows.dll','data\app.so','data\poses.png','data\bowl.png','data\return.png','data\flutter_assets\FontManifest.json') {
+            if (!(Test-Path "$root\$file")) {throw "Missing $file"}
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DrinkWaterCat-Windows
+          path: build/DrinkWaterCat-1.7.6-Windows-x64-Setup.exe
+          if-no-files-found: error
+  release:
+    needs: [windows, mac]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/macos' && github.event.head_commit.message == 'Release v1.7.6'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s dist/DrinkWaterCat-1.7.6-Windows-x64-Setup.exe
+          test -s dist/DrinkWaterCat-1.7.6-macOS.dmg
+          gh release create v1.7.6 --target "$GITHUB_SHA" --title "喝水猫 v1.7.6" --notes-file tools/release-1.7.6.md dist/*.exe dist/*.dmg
