@@ -13,3 +13,9 @@ dev_dependencies:
     sdk: flutter
 flutter:
   uses-material-design: true
+  assets:
+    - art/poses.png
+    - art/idle.png
+    - art/return.png
+    - art/plain.png
+    - art/bowl.png

@@ -30,3 +30,9 @@ flutter test
 ```
 
 构建目录为 build\DrinkWaterCat。lib 包含 Flutter 界面、SQLite 存储和提醒逻辑；host\Cat.cs 承载 Flutter，host\Pet.cs 处理透明窗口与鼠标互动。host\WholeCat.cs 逐帧绘制完整的手绘猫咪。动画采用 art 下的 poses、idle、between 和 return 图集。运行时无需联网。
+
+## macOS 测试版
+
+在安装有 Xcode 与 Flutter 的 Mac 上运行 `bash tools/build-macos.sh`。脚本执行测试、编译并校验 `build/DrinkWaterCat.dmg`。也可从 GitHub Actions 的 macOS DMG 构建下载压缩包。此测试版仅作本地临时签名，未经 Developer ID 签名和 Apple 公证。
+
+将应用拖入「应用程序」。拖动猫咪可移动位置，单击打开设置面板，右键预览喝水。数据存储于应用沙盒的 Library/Application Support/DrinkWaterCat。Mac 使用原生透明窗口和简化的手绘帧动画，暂未移植 Windows 的独立前爪动画。

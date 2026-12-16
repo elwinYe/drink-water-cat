@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'store.dart';
 import 'schedule.dart';
 
@@ -17,7 +18,14 @@ final post = DynamicLibrary.open('user32.dll')
       Int32 Function(IntPtr, Uint32, IntPtr, IntPtr),
       int Function(int, int, int, int)
     >('PostMessageW');
+const macChannel = MethodChannel('drink_water_cat/desktop');
+bool macDesktop = false;
+(int, int) macFinished = (0, 0);
 void host(int action, [int a = 0, int b = 0]) {
+  if (macDesktop) {
+    unawaited(macChannel.invokeMethod<void>('host', [action, a, b]));
+    return;
+  }
   final id = Platform.environment['CAT_WINDOW'];
   if (id != null) post(int.parse(id), 0x8100 + action, a, b);
 }
@@ -30,6 +38,11 @@ final _takeFinished = DynamicLibrary.open('user32.dll')
       int Function(int, Pointer<Utf16>)
     >('RemovePropW');
 (int, int) completedReminder() {
+  if (macDesktop) {
+    final result = macFinished;
+    macFinished = (0, 0);
+    return result;
+  }
   final h = Platform.environment['CAT_WINDOW'];
   if (h == null) return (0, 0);
   final id = int.parse(h);
@@ -37,18 +50,22 @@ final _takeFinished = DynamicLibrary.open('user32.dll')
   return (token, token == 0 ? 0 : _takeFinished(id, _endKey));
 }
 
-void main() => runApp(
-  MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      fontFamily: 'Noto Sans SC', 
-      fontFamilyFallback: const ['Microsoft YaHei UI', 'Microsoft YaHei'],
-      colorScheme: ColorScheme.fromSeed(seedColor: green),
-      scaffoldBackgroundColor: paper,
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  macDesktop = Platform.isMacOS;
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        fontFamily: 'Noto Sans SC',
+        fontFamilyFallback: const ['Microsoft YaHei UI', 'Microsoft YaHei'],
+        colorScheme: ColorScheme.fromSeed(seedColor: green),
+        scaffoldBackgroundColor: paper,
+      ),
+      home: CatApp(Store()),
     ),
-    home: CatApp(Store()),
-  ),
-);
+  );
+}
 
 class CatApp extends StatefulWidget {
   final Store db;
@@ -66,14 +83,11 @@ class _CatState extends State<CatApp> {
   bool petsTab = false;
   bool get pet => p['pet'] == 1;
   void configure() {
-    if (Platform.environment['CAT_WINDOW'] == null) return;
+    if (!macDesktop && Platform.environment['CAT_WINDOW'] == null) return;
     page = pet ? 1 : 0;
     host(
       4,
-      p['pet']! +
-          2 * p['interactive']! +
-          8 * p['top']! +
-          16 * p['countdown']!,
+      p['pet']! + 2 * p['interactive']! + 8 * p['top']! + 16 * p['countdown']!,
       p['size']!,
     );
     notifyTime();
@@ -85,6 +99,18 @@ class _CatState extends State<CatApp> {
   @override
   void initState() {
     super.initState();
+    if (macDesktop) {
+      macChannel.setMethodCallHandler((call) async {
+        if (call.method == 'open') show(1);
+        if (call.method == 'finished') {
+          macFinished = (
+            call.arguments as int,
+            DateTime.now().millisecondsSinceEpoch,
+          );
+          tick(false);
+        }
+      });
+    }
     count = widget.db.count(now);
     configure();
     tick(true);
@@ -97,6 +123,7 @@ class _CatState extends State<CatApp> {
 
   @override
   void dispose() {
+    if (macDesktop) macChannel.setMethodCallHandler(null);
     timer.cancel();
     super.dispose();
   }
@@ -121,7 +148,8 @@ class _CatState extends State<CatApp> {
         final end = endedAt > 0
             ? DateTime.fromMillisecondsSinceEpoch(endedAt)
             : t;
-        if (schedule.finishReminder(end, pending, started: reminderStarted)) widget.db.save(p);
+        if (schedule.finishReminder(end, pending, started: reminderStarted))
+          widget.db.save(p);
         pending = 0;
       }
     }
@@ -154,7 +182,9 @@ class _CatState extends State<CatApp> {
   }
 
   void show(int value) {
-    if (value == 0 && pet && Platform.environment['CAT_WINDOW'] != null) {
+    if (value == 0 &&
+        pet &&
+        (macDesktop || Platform.environment['CAT_WINDOW'] != null)) {
       setState(() => page = 1);
       host(0);
       return;

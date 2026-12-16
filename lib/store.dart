@@ -4,7 +4,9 @@ import 'package:ffi/ffi.dart';
 
 typedef Str = Pointer<Utf8>;
 typedef Table = Pointer<Str>;
-final _dll = DynamicLibrary.open('winsqlite3.dll');
+final _dll = DynamicLibrary.open(
+  Platform.isMacOS ? '/usr/lib/libsqlite3.dylib' : 'winsqlite3.dll',
+);
 final _open = _dll
     .lookupFunction<
       Int32 Function(Str, Pointer<Pointer<Void>>),
@@ -37,14 +39,20 @@ final _close = _dll
       'sqlite3_close',
     );
 
+String _databasePath() {
+  final root = Platform.isMacOS
+      ? "${Platform.environment['HOME']!}/Library/Application Support"
+      : Platform.environment['LOCALAPPDATA']!;
+  final dir = Directory('$root/DrinkWaterCat')..createSync(recursive: true);
+  return '${dir.path}/cat.db';
+}
+
 class Store {
   late final Pointer<Void> db;
   Store([String? path]) {
     using((arena) {
       final ptr = arena<Pointer<Void>>();
-      final file =
-          path ??
-          "${Platform.environment['LOCALAPPDATA']}/DrinkWaterCat/cat.db";
+      final file = path ?? _databasePath();
       if (_open(file.toNativeUtf8(allocator: arena), ptr) != 0)
         throw StateError('无法打开数据库');
       db = ptr.value;
