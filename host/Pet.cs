@@ -144,8 +144,8 @@ class Art:IDisposable {
  public void Dispose(){cat.Dispose();bowl.Dispose();plain.Dispose();}
  public static string CounterLabel(int s){
   switch(s){
-   case -1:return "已暂停";case -2:return "午休中";case -3:return "休息日";
-   case -4:return "已下班";case -5:return "未上班";case 0:return "喝水啦";
+   case -1:return "已暂停";
+   case 0:return "喝水啦";
    default:return (s/60).ToString("00")+":"+(s%60).ToString("00");
   }
  }
@@ -182,7 +182,7 @@ class Art:IDisposable {
    g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
    g.ScaleTransform(width/200f,height/150f);
    bool sleeping=cat.Paint(g,time,d,awake,rest);
-   if(counter){
+   if(counter && seconds >= -1){
     g.DrawImage(plain,new RectangleF(143,107,56,36),new RectangleF(0,0,280,180),GraphicsUnit.Pixel);
     DrawBowlTime(g,seconds);
    }else{
